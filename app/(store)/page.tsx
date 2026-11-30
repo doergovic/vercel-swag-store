@@ -1,5 +1,7 @@
-import Banner from "../../components/ui/banner";
+import { Suspense } from "react";
 import type { Metadata } from "next";
+import Banner from "../../components/ui/banner";
+import { getProducts } from "../../lib/api/api";
 
 const description =
   "Wear the framework you ship with. Shop developer apparel, accessories, and everyday essentials.";
@@ -24,7 +26,17 @@ export default function HomePage() {
 
       <section className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8">
         Home page
+        <Suspense fallback={"Home page loading..."}>
+          <HomePageContent />
+        </Suspense>
       </section>
     </>
   );
+}
+
+async function HomePageContent() {
+  const products = await getProducts(true);
+  console.log("Featured products:", products);
+
+  return <></>;
 }
