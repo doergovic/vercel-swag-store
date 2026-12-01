@@ -12,6 +12,16 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "i8qy5y6gxkdgdcv9.public.blob.vercel-storage.com",
+        pathname: "/storefront/**",
+        search: "",
+      },
+    ],
+  },
 };
 
 export default nextConfig;
