@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import type { Product } from "../models/product";
-import type { ProductStock } from "../models/product-stock";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import ProductPurchaseControls from "./product-purchase-controls";
 import ProductDetails from "../../../../components/product-details";
 import { ApiError } from "../../../../lib/api/client";
 import { getProduct, getProductStock } from "../../../../lib/api/api";
