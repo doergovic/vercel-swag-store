@@ -22,7 +22,7 @@ export default function ProductCard({
 
   return (
     <Link
-      href={`/products/${encodeURIComponent(product.slug)}`}
+      href={`/products/${encodeURIComponent(product.id)}`}
       className="group block rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground"
     >
       <div className="relative aspect-square overflow-hidden rounded-md">
