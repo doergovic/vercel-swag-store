@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Banner from "../../components/banner";
 import PromotionBanner from "../../components/promotion-banner";
 import HomeHero from "../../components/home-hero";
@@ -30,6 +31,8 @@ export default function HomePage() {
 }
 
 async function HomePageContent() {
+  await connection();
+
   const [featuredProducts, promotion] = await Promise.all([
     getProducts(true),
     getPromotion(),

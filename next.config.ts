@@ -22,6 +22,23 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  cacheLife: {
+    products: {
+      stale: 300, // 5 minutes
+      revalidate: 900, // 15 minutes
+      expire: 3600, // 1 hour
+    },
+    categories: {
+      stale: 300, // 5 minutes
+      revalidate: 3600, // 1 hour
+      expire: 86400, // 1 day
+    },
+    promotions: {
+      stale: 60, // 1 minute
+      revalidate: 60, // 1 minute
+      expire: 300, // 5 minutes
+    },
+  },
 };
 
 export default nextConfig;
