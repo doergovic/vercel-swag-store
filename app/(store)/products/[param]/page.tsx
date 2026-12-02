@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import ProductDetails from "../../../../components/product-details";
 import { ApiError } from "../../../../lib/api/client";
-import { getProduct, getProductStock } from "../../../../lib/api/api";
+import { getProduct } from "../../../../lib/api/get-product";
+import { getProductStock } from "../../../../lib/api/get-product-stock";
 
 type ProductDetailsPageProps = {
   params: Promise<{

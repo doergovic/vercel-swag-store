@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import ProductGridSkeleton from "../../../components/product-grid-skeleton";
 import SearchCatalog from "../../../components/search-catalog";
-import { getCategories, getProducts } from "../../../lib/api/api";
+import { getCategories } from "../../../lib/api/get-categories";
+import { getProducts } from "../../../lib/api/get-products";
 
 const description =
   "Find your next favorite piece of developer swag. Search apparel, accessories, and everyday essentials.";

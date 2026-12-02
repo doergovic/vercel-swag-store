@@ -5,7 +5,8 @@ import Banner from "../../components/banner";
 import PromotionBanner from "../../components/promotion-banner";
 import HomeHero from "../../components/home-hero";
 import FeaturedProducts from "../../components/featured-products";
-import { getProducts, getPromotion } from "../../lib/api/api";
+import { getProducts } from "../../lib/api/get-products";
+import { getPromotion } from "../../lib/api/get-promotion";
 
 const description =
   "Wear the framework you ship with. Shop developer apparel, accessories, and everyday essentials.";

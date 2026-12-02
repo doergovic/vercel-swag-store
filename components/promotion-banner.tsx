@@ -1,4 +1,3 @@
-import { getPromotion } from "../lib/api/api";
 import Banner from "./banner";
 import type { Promotion } from "../models/promotion";
 
