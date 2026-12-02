@@ -2,7 +2,7 @@ import type { Product } from "../../models/product";
 import type { Promotion } from "../../models/promotion";
 import type { ProductStock } from "../../models/product-stock";
 import type { Category } from "../../models/category";
-import { apiRequest } from "./client";
+import { ApiError, apiRequest } from "./client";
 import { cacheLife, cacheTag } from "next/cache";
 
 export async function getProducts(featured = false): Promise<Product[]> {
@@ -34,11 +34,26 @@ export async function getCategories(): Promise<Category[]> {
   return apiRequest<Category[]>("categories");
 }
 
-export async function getProduct(id: string): Promise<Product> {
+export async function getProduct(id: string): Promise<Product | null> {
   "use cache";
 
-  cacheLife("products");
   cacheTag("products", `product-${id}`);
 
-  return apiRequest<Product>(`products/${encodeURIComponent(id)}`);
+  try {
+    const product = await apiRequest<Product>(
+      `products/${encodeURIComponent(id)}`,
+    );
+
+    cacheLife("products");
+
+    return product;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "NOT_FOUND") {
+      cacheLife("seconds");
+
+      return null;
+    }
+
+    throw error;
+  }
 }

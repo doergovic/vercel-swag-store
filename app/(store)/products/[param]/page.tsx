@@ -13,23 +13,22 @@ type ProductDetailsPageProps = {
   }>;
 };
 
-async function getProductOrNotFound(id: string) {
-  try {
-    return await getProduct(id);
-  } catch (error) {
-    if (error instanceof ApiError && error.code === "NOT_FOUND") {
-      notFound();
-    }
-
-    throw error;
-  }
-}
-
 export async function generateMetadata({
   params,
 }: ProductDetailsPageProps): Promise<Metadata> {
   const { param: id } = await params;
-  const product = await getProductOrNotFound(id);
+
+  const product = await getProduct(id);
+
+  if (product === null) {
+    return {
+      title: "Product not found",
+      robots: {
+        index: false,
+      },
+    };
+  }
+
   const image = product.images[0];
 
   return {
@@ -67,7 +66,11 @@ export default function ProductDetailsPage({
 async function ProductDetailsPageContent({ params }: ProductDetailsPageProps) {
   const { param: id } = await params;
 
-  const product = await getProductOrNotFound(id);
+  const product = await getProduct(id);
+  if (product === null) {
+    notFound();
+  }
+
   const stock = await getProductStock(product.id);
 
   return <ProductDetails product={product} stock={stock} />;
