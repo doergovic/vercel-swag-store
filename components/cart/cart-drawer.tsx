@@ -119,12 +119,6 @@ export default function CartDrawer() {
             </div>
           )}
 
-          {isBusy && (
-            <p role="status" className="mb-5 text-sm text-muted">
-              Updating your cart…
-            </p>
-          )}
-
           {cart && hasItems ? (
             <ul className="divide-y divide-border">
               {cart.items.map((item) => (
