@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useCart } from "./cart/cart-provider";
 import type { ProductStock } from "../models/product-stock";
 
 type ProductPurchaseControlsProps = {
@@ -12,6 +13,7 @@ export default function ProductPurchaseControls({
 }: ProductPurchaseControlsProps) {
   const quantityId = useId();
   const [quantity, setQuantity] = useState(1);
+  const { addItem, isBusy } = useCart();
 
   const availableQuantity = stock.inStock
     ? Math.max(0, Math.floor(stock.stock))
@@ -68,7 +70,7 @@ export default function ProductPurchaseControls({
           max={availableQuantity}
           step={1}
           value={selectedQuantity}
-          disabled={!isAvailable}
+          disabled={!isAvailable || isBusy}
           onChange={(event) =>
             updateQuantity(event.currentTarget.valueAsNumber)
           }
@@ -78,10 +80,11 @@ export default function ProductPurchaseControls({
 
       <button
         type="button"
-        disabled={!isAvailable}
+        disabled={!isAvailable || isBusy}
+        onClick={() => void addItem(stock.productId, selectedQuantity)}
         className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-md bg-foreground px-6 py-3 text-sm font-medium text-background transition-opacity enabled:hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-40"
       >
-        Add to Cart
+        {isBusy ? "Please wait…" : "Add to Cart"}
       </button>
     </div>
   );

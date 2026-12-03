@@ -10,7 +10,7 @@ import {
 } from "react";
 import type { Category } from "../models/category";
 import type { Product } from "../models/product";
-import { filterProducts } from "../lib/utils/products-filter";
+import { filterProducts } from "../lib/utils/filter-products";
 import ProductCard from "./product-card";
 import ProductGridSkeleton from "./product-grid-skeleton";
 

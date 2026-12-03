@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CartButton from "./cart/cart-button";
 
 export default function Header() {
   return (
@@ -27,28 +28,30 @@ export default function Header() {
           <span>Swag Store</span>
         </Link>
 
-        <Link
-          href="/search"
-          aria-label="Search products"
-          title="Search products"
-          className="inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            focusable="false"
+        <div className="flex items-center gap-1">
+          <Link
+            href="/search"
+            aria-label="Search products"
+            className="inline-flex size-11 items-center justify-center rounded-md hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
-            <circle cx="10.5" cy="10.5" r="6.5" />
-            <path d="m16 16 4.5 4.5" />
-          </svg>
-        </Link>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+          </Link>
+
+          <CartButton />
+        </div>
       </nav>
     </header>
   );

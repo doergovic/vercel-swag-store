@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Geist } from "next/font/google";
 import Header from "../components/header";
 import Footer from "../components/footer";
+import CartProvider from "../components/cart/cart-provider";
+import CartDrawer from "../components/cart/cart-drawer";
 
 import "./globals.css";
 
@@ -34,11 +36,15 @@ export default function RootLayout({
   return (
     <html lang="en" className={geistSans.variable}>
       <body className="flex min-h-dvh flex-col bg-background font-sans text-foreground antialiased">
-        <Header />
+        <CartProvider>
+          <Header />
 
-        <main className="flex-1">{children}</main>
+          <main className="flex-1">{children}</main>
 
-        <Footer />
+          <Footer />
+
+          <CartDrawer />
+        </CartProvider>
       </body>
     </html>
   );
