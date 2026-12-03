@@ -7,6 +7,8 @@ import { ApiError } from "../../lib/api/client";
 import { addCartItem } from "../../lib/api/cart/add-cart-item";
 import { createCart } from "../../lib/api/cart/create-cart";
 import { getCart } from "../../lib/api/cart/get-cart";
+import { removeCartItem } from "../../lib/api/cart/remove-cart-item";
+import { updateCartItem } from "../../lib/api/cart/update-cart-item";
 
 // Server functions
 
@@ -121,6 +123,94 @@ export async function addCartItemAction(
     return cartFailure(
       error,
       "We could not confirm the cart update. Reload the cart before trying again.",
+    );
+  }
+}
+
+export async function updateCartItemAction(
+  itemId: string,
+  quantity: number,
+): Promise<ApiResponse<CartView>> {
+  if (
+    typeof itemId !== "string" ||
+    !itemId.trim() ||
+    !Number.isSafeInteger(quantity) ||
+    quantity < 1
+  ) {
+    return {
+      success: false,
+      error: {
+        code: "INVALID_INPUT",
+        message: "Select a valid cart item and quantity.",
+      },
+    };
+  }
+
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(CART_COOKIE_NAME)?.value;
+
+    if (!token) {
+      return {
+        success: false,
+        error: {
+          code: "CART_SESSION_MISSING",
+          message: "Your cart session has ended. Reload your cart.",
+        },
+      };
+    }
+
+    const cart = await updateCartItem(token, itemId.trim(), quantity);
+
+    return {
+      success: true,
+      data: toCartView(cart),
+    };
+  } catch (error) {
+    return cartFailure(
+      error,
+      "We could not confirm the quantity change. Reload the cart before trying again.",
+    );
+  }
+}
+
+export async function removeCartItemAction(
+  itemId: string,
+): Promise<ApiResponse<CartView>> {
+  if (typeof itemId !== "string" || !itemId.trim()) {
+    return {
+      success: false,
+      error: {
+        code: "INVALID_INPUT",
+        message: "Select a valid cart item.",
+      },
+    };
+  }
+
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(CART_COOKIE_NAME)?.value;
+
+    if (!token) {
+      return {
+        success: false,
+        error: {
+          code: "CART_SESSION_MISSING",
+          message: "Your cart session has ended. Reload your cart.",
+        },
+      };
+    }
+
+    const cart = await removeCartItem(token, itemId.trim());
+
+    return {
+      success: true,
+      data: toCartView(cart),
+    };
+  } catch (error) {
+    return cartFailure(
+      error,
+      "We could not confirm removal. Reload the cart before trying again.",
     );
   }
 }

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { formatPrice } from "../../lib/utils/format-price";
 import { useCart } from "./cart-provider";
+import CartLineItem from "./cart-line-item";
 
 export default function CartDrawer() {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -126,49 +127,13 @@ export default function CartDrawer() {
 
           {cart && hasItems ? (
             <ul className="divide-y divide-border">
-              {cart.items.map((item) => {
-                const image = item.product.images[0];
-
-                return (
-                  <li
-                    key={item.productId}
-                    className="flex gap-4 py-5 first:pt-0"
-                  >
-                    <div className="relative size-20 shrink-0 overflow-hidden rounded-md border border-border">
-                      {image ? (
-                        <Image
-                          src={image}
-                          alt=""
-                          fill
-                          sizes="80px"
-                          className="object-contain"
-                        />
-                      ) : (
-                        <div className="size-full bg-foreground/5" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-medium leading-5">
-                        {item.product.name}
-                      </h3>
-
-                      <p className="mt-2 text-xs text-muted">
-                        Unit price:{" "}
-                        {formatPrice(item.product.price, item.product.currency)}
-                      </p>
-
-                      <p className="mt-1 text-xs text-muted">
-                        Quantity: {item.quantity}
-                      </p>
-
-                      <p className="mt-2 text-sm font-medium">
-                        Line total: {formatPrice(item.lineTotal, cart.currency)}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
+              {cart.items.map((item) => (
+                <CartLineItem
+                  key={item.productId}
+                  item={item}
+                  currency={cart.currency}
+                />
+              ))}
             </ul>
           ) : (
             !isBusy &&

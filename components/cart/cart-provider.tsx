@@ -11,7 +11,12 @@ import {
 } from "react";
 import type { ApiResponse } from "../../models/api-response";
 import type { CartView } from "../../models/cart";
-import { addCartItemAction, loadCartAction } from "../../app/actions/cart";
+import {
+  addCartItemAction,
+  loadCartAction,
+  removeCartItemAction,
+  updateCartItemAction,
+} from "../../app/actions/cart";
 
 type CartContextValue = {
   cart: CartView | null;
@@ -22,6 +27,8 @@ type CartContextValue = {
   closeCart: () => void;
   refreshCart: () => Promise<void>;
   addItem: (productId: string, quantity: number) => Promise<void>;
+  updateItem: (itemId: string, quantity: number) => Promise<void>;
+  removeItem: (itemId: string) => Promise<void>;
 };
 
 type CartOperation = () => Promise<ApiResponse<CartView | null>>;
@@ -122,6 +129,14 @@ export default function CartProvider({ children }: { children: ReactNode }) {
     return execute(() => addCartItemAction(productId, quantity), true);
   }
 
+  function updateItem(itemId: string, quantity: number): Promise<void> {
+    return execute(() => updateCartItemAction(itemId, quantity), true);
+  }
+
+  function removeItem(itemId: string): Promise<void> {
+    return execute(() => removeCartItemAction(itemId), true);
+  }
+
   return (
     <CartContext.Provider
       value={{
@@ -133,6 +148,8 @@ export default function CartProvider({ children }: { children: ReactNode }) {
         closeCart,
         refreshCart,
         addItem,
+        updateItem,
+        removeItem,
       }}
     >
       {children}
