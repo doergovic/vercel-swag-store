@@ -1,26 +1,31 @@
 "use client";
 
 import {
+  Suspense,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useTransition,
 } from "react";
-import type { Category } from "../models/category";
-import type { Product } from "../models/product";
-import { filterProducts } from "../lib/utils/filter-products";
-import ProductCard from "./product-card";
-import ProductGridSkeleton from "./product-grid-skeleton";
+
+import type { Category } from "../../models/category";
+import type { Product } from "../../models/product";
+
+import SearchCategorySelect from "./search-category-select";
+import SearchResults from "./search-results";
+
+import {
+  CategorySelectSkeleton,
+  SearchResultsSkeleton,
+} from "./search-skeletons";
 
 const MIN_QUERY_LENGTH = 3;
 const DEBOUNCE_MS = 300;
-const RESULT_LIMIT = 5;
 
 type SearchCatalogProps = {
-  products: Product[];
-  categories: Category[];
+  productsPromise: Promise<Product[]>;
+  categoriesPromise: Promise<Category[]>;
   initialQuery: string;
   initialCategory: string;
 };
@@ -48,11 +53,11 @@ function updateSearchUrl(query: string, category: string) {
 }
 
 export default function SearchCatalog({
-  products,
-  categories,
+  productsPromise,
+  categoriesPromise,
   initialQuery,
   initialCategory,
-}: SearchCatalogProps) {
+}: Readonly<SearchCatalogProps>) {
   const [input, setInput] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(initialCategory);
@@ -90,8 +95,6 @@ export default function SearchCatalog({
 
     const nextQuery = value.trim();
 
-    // Clearing the input immediately restores the default results
-    // within the currently selected category.
     if (!nextQuery) {
       setQuery("");
       updateSearchUrl("", category);
@@ -117,7 +120,6 @@ export default function SearchCatalog({
     updateSearchUrl("", "");
   }
 
-  // Restore controls and results when browser history changes.
   useEffect(() => {
     function handlePopState() {
       cancelDebounce();
@@ -125,25 +127,20 @@ export default function SearchCatalog({
       const params = new URLSearchParams(window.location.search);
 
       const nextQuery = params.get("q") ?? "";
-      const requestedCategory = params.get("category") ?? "";
-
-      const nextCategory = categories.some(
-        (item) => item.slug === requestedCategory,
-      )
-        ? requestedCategory
-        : "";
+      const nextCategory = params.get("category") ?? "";
 
       setInput(nextQuery);
       setQuery(nextQuery.trim());
-      setCategory(nextCategory);
+      setCategory(nextCategory.trim());
     }
 
     window.addEventListener("popstate", handlePopState);
 
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [categories, cancelDebounce]);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [cancelDebounce]);
 
-  // Prevent a pending search from running after leaving the page.
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
@@ -152,30 +149,10 @@ export default function SearchCatalog({
     };
   }, []);
 
-  const matchingProducts = useMemo(
-    () => filterProducts(products, query, category),
-    [products, query, category],
-  );
-
-  const hasSearchQuery = query.trim().length > 0;
-  const hasFilters = hasSearchQuery || Boolean(category);
-
-  const visibleProducts = hasSearchQuery
-    ? matchingProducts.slice(0, RESULT_LIMIT)
-    : matchingProducts;
-
   const isSearching = isDebouncing || isPending;
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-        Search products
-      </h1>
-
-      <p className="mt-3 text-sm leading-6 text-muted">
-        Find your next favorite piece of developer swag.
-      </p>
-
+    <>
       <form
         role="search"
         action="/search"
@@ -212,21 +189,13 @@ export default function SearchCatalog({
             Category
           </label>
 
-          <select
-            id="product-category"
-            name="category"
-            value={category}
-            onChange={(event) => applySearch(input, event.currentTarget.value)}
-            className="mt-2 h-12 w-full rounded-md border border-border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
-          >
-            <option value="">All categories</option>
-
-            {categories.map((item) => (
-              <option key={item.slug} value={item.slug}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+          <Suspense fallback={<CategorySelectSkeleton />}>
+            <SearchCategorySelect
+              categoriesPromise={categoriesPromise}
+              value={category}
+              onChange={(value) => applySearch(input, value)}
+            />
+          </Suspense>
         </div>
 
         <button
@@ -242,51 +211,15 @@ export default function SearchCatalog({
         also press Enter or select Search.
       </p>
 
-      <div
-        id="product-search-results"
-        aria-busy={isSearching}
-        className="mt-10"
-      >
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">
-            {hasFilters ? "Search results" : "Browse products"}
-          </h2>
-
-          <p role="status" className="text-sm text-muted">
-            {isSearching
-              ? "Searching products…"
-              : `Showing ${visibleProducts.length} of ${matchingProducts.length} products`}
-          </p>
-        </div>
-
-        {isSearching ? (
-          <ProductGridSkeleton />
-        ) : visibleProducts.length > 0 ? (
-          <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 md:grid-cols-3">
-            {visibleProducts.map((product) => (
-              <li key={product.id}>
-                <ProductCard product={product} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="rounded-lg border border-border px-6 py-12 text-center">
-            <h3 className="text-lg font-medium">No products found</h3>
-
-            <p className="mt-2 text-sm text-muted">
-              Try a different product name or category.
-            </p>
-
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-5 rounded-sm text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground"
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-      </div>
-    </section>
+      <Suspense fallback={<SearchResultsSkeleton />}>
+        <SearchResults
+          productsPromise={productsPromise}
+          query={query}
+          category={category}
+          isSearching={isSearching}
+          onClearFilters={clearFilters}
+        />
+      </Suspense>
+    </>
   );
 }
