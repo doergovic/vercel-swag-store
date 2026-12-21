@@ -9,8 +9,10 @@ import { getProducts } from "../../lib/api/get-products";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
 
+const FEATURED_PRODUCTS_COUNT = 6;
+
 const getFeaturedProducts = cache(async () => {
-  const products = await getProducts();
+  const products = await getProducts(true);
 
   return products.filter((product) => product.featured);
 });
@@ -42,7 +44,9 @@ export default function HomePage() {
       </HomeHero>
 
       <FeaturedProducts>
-        <Suspense fallback={<ProductGridSkeleton count={3} />}>
+        <Suspense
+          fallback={<ProductGridSkeleton count={FEATURED_PRODUCTS_COUNT} />}
+        >
           <FeaturedProductGrid />
         </Suspense>
       </FeaturedProducts>
@@ -93,7 +97,10 @@ async function HeroProduct() {
 }
 
 async function FeaturedProductGrid() {
-  const products = (await getFeaturedProducts()).slice(0, 3);
+  const products = (await getFeaturedProducts()).slice(
+    0,
+    FEATURED_PRODUCTS_COUNT,
+  );
 
   if (products.length === 0) {
     return (
