@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import ProductDetails from "../../../../components/product-details";
 import { getProduct } from "../../../../lib/api/get-product";
+import { getProducts } from "../../../../lib/api/get-products";
 import { getProductStock } from "../../../../lib/api/get-product-stock";
 import ProductPurchaseControls from "../../../../components/product-purchase-controls";
 
@@ -11,6 +12,14 @@ type ProductDetailsPageProps = {
     param: string;
   }>;
 };
+
+export async function generateStaticParams(): Promise<{ param: string }[]> {
+  const products = await getProducts();
+
+  return products.map((product) => ({
+    param: product.id,
+  }));
+}
 
 export async function generateMetadata({
   params,
