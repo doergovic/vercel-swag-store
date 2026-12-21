@@ -32,7 +32,8 @@ export default function ProductCard({
             alt={product.name}
             fill
             sizes={sizes}
-            preload={preloadImage}
+            loading={preloadImage ? "eager" : "lazy"}
+            fetchPriority={preloadImage ? "high" : "auto"}
             className="object-contain transition-transform duration-300 motion-safe:group-hover:scale-105"
           />
         ) : (

@@ -36,8 +36,9 @@ export default function ProductDetails({
               src={image}
               alt={product.name}
               fill
-              preload
               sizes="(min-width: 1280px) 576px, (min-width: 768px) 50vw, 100vw"
+              loading="eager"
+              fetchPriority="high"
               className="object-contain"
             />
           ) : (
