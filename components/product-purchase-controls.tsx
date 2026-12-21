@@ -10,7 +10,7 @@ type ProductPurchaseControlsProps = {
 
 export default function ProductPurchaseControls({
   stock,
-}: ProductPurchaseControlsProps) {
+}: Readonly<ProductPurchaseControlsProps>) {
   const quantityId = useId();
   const [quantity, setQuantity] = useState(1);
   const { addItem, isBusy } = useCart();

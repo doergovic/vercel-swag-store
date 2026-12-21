@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import ProductDetails from "../../../../components/product-details";
-import { ApiError } from "../../../../lib/api/client";
 import { getProduct } from "../../../../lib/api/get-product";
 import { getProductStock } from "../../../../lib/api/get-product-stock";
+import ProductPurchaseControls from "../../../../components/product-purchase-controls";
 
 type ProductDetailsPageProps = {
   params: Promise<{
@@ -56,45 +54,90 @@ export async function generateMetadata({
 
 export default function ProductDetailsPage({
   params,
-}: ProductDetailsPageProps) {
+}: Readonly<ProductDetailsPageProps>) {
   return (
     <Suspense fallback={<ProductDetailsSkeleton />}>
-      <ProductDetailsPageContent params={params} />
+      <ProductDetailsContent params={params} />
     </Suspense>
   );
 }
 
-async function ProductDetailsPageContent({ params }: ProductDetailsPageProps) {
+async function ProductDetailsContent({
+  params,
+}: Readonly<ProductDetailsPageProps>) {
   const { param: id } = await params;
 
   const product = await getProduct(id);
+
   if (product === null) {
     notFound();
   }
 
-  const stock = await getProductStock(product.id);
+  return (
+    <ProductDetails product={product}>
+      <Suspense fallback={<PurchaseControlsSkeleton />}>
+        <ProductPurchaseSection productId={product.id} />
+      </Suspense>
+    </ProductDetails>
+  );
+}
 
-  return <ProductDetails product={product} stock={stock} />;
+async function ProductPurchaseSection({
+  productId,
+}: Readonly<{ productId: string }>) {
+  const stock = await getProductStock(productId);
+
+  return <ProductPurchaseControls key={productId} stock={stock} />;
+}
+
+function PurchaseControlsSkeleton() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading stock availability…</span>
+
+      <div aria-hidden="true" className="motion-safe:animate-pulse">
+        <div className="h-5 w-44 rounded bg-foreground/5" />
+
+        <div className="mt-6 h-4 w-16 rounded bg-foreground/5" />
+        <div className="mt-2 h-11 w-24 rounded-md bg-foreground/5" />
+
+        <div className="mt-6 h-12 rounded-md bg-foreground/5" />
+      </div>
+    </div>
+  );
 }
 
 function ProductDetailsSkeleton() {
   return (
-    <div role="status" className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8">
-      <span className="sr-only">Loading product…</span>
+    <section
+      role="status"
+      className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-8 sm:py-12"
+    >
+      <span className="sr-only">Loading product information…</span>
 
       <div
         aria-hidden="true"
-        className="grid gap-10 motion-safe:animate-pulse md:grid-cols-2"
+        className="grid items-start gap-10 motion-safe:animate-pulse md:grid-cols-2 lg:gap-16"
       >
         <div className="aspect-square rounded-lg bg-foreground/5" />
 
-        <div className="space-y-6 py-4">
-          <div className="h-10 w-3/4 rounded bg-foreground/5" />
-          <div className="h-7 w-24 rounded bg-foreground/5" />
-          <div className="h-24 rounded bg-foreground/5" />
-          <div className="h-12 rounded bg-foreground/5" />
+        <div className="space-y-6 md:py-4">
+          <div className="h-4 w-24 rounded bg-foreground/5" />
+
+          <div className="space-y-3">
+            <div className="h-9 w-full rounded bg-foreground/5" />
+            <div className="h-9 w-2/3 rounded bg-foreground/5" />
+          </div>
+
+          <div className="h-7 w-28 rounded bg-foreground/5" />
+
+          <div className="space-y-3">
+            <div className="h-4 rounded bg-foreground/5" />
+            <div className="h-4 rounded bg-foreground/5" />
+            <div className="h-4 w-3/4 rounded bg-foreground/5" />
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -1,18 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "../models/product";
-import type { ProductStock } from "../models/product-stock";
-import ProductPurchaseControls from "./product-purchase-controls";
+import { ReactNode } from "react";
 
 type ProductDetailsProps = {
   product: Product;
-  stock: ProductStock;
+  children: ReactNode;
 };
 
 export default function ProductDetails({
   product,
-  stock,
-}: ProductDetailsProps) {
+  children,
+}: Readonly<ProductDetailsProps>) {
   const image = product.images[0];
 
   const formattedPrice = new Intl.NumberFormat("en-US", {
@@ -63,9 +62,7 @@ export default function ProductDetails({
             {product.description}
           </p>
 
-          <div className="mt-8 border-t border-border pt-6">
-            <ProductPurchaseControls key={product.id} stock={stock} />
-          </div>
+          <div className="mt-8 border-t border-border pt-6">{children}</div>
         </div>
       </div>
     </section>
