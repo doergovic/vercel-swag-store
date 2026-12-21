@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { formatPrice } from "../../lib/utils/format-price";
 import { useCart } from "./cart-provider";
@@ -8,7 +7,8 @@ import CartLineItem from "./cart-line-item";
 
 export default function CartDrawer() {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const { cart, isOpen, isBusy, error, closeCart, refreshCart } = useCart();
+  const { cart, isOpen, isBusy, isOptimistic, error, closeCart, refreshCart } =
+    useCart();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -74,7 +74,11 @@ export default function CartDrawer() {
     >
       <div className="flex h-full flex-col">
         <div className="flex shrink-0 items-center justify-between border-b border-border p-5">
-          <h2 id="cart-drawer-title" className="text-lg font-semibold">
+          <h2
+            id="cart-drawer-title"
+            tabIndex={-1}
+            className="text-lg font-semibold"
+          >
             Your cart
             {cart ? ` (${cart.totalItems})` : ""}
           </h2>
@@ -130,8 +134,8 @@ export default function CartDrawer() {
               ))}
             </ul>
           ) : (
-            !isBusy &&
-            !error && (
+            !error &&
+            (cart !== null || !isBusy) && (
               <div className="py-16 text-center">
                 <h3 className="text-lg font-medium">Your cart is empty</h3>
 
@@ -155,7 +159,11 @@ export default function CartDrawer() {
           <div className="shrink-0 border-t border-border p-5">
             <div className="flex items-center justify-between font-semibold">
               <span>Subtotal</span>
-              <span>{formatPrice(cart.subtotal, cart.currency)}</span>
+              <span>
+                {isOptimistic
+                  ? "Updating…"
+                  : formatPrice(cart.subtotal, cart.currency)}
+              </span>
             </div>
 
             <button

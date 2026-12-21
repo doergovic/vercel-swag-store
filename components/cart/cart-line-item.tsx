@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import type { CartItem } from "../../models/cart";
-import { formatPrice } from "../../lib//utils/format-price";
+import { formatPrice } from "../../lib/utils/format-price";
 import { useCart } from "./cart-provider";
 
 type CartLineItemProps = {
@@ -10,8 +10,11 @@ type CartLineItemProps = {
   currency: string;
 };
 
-export default function CartLineItem({ item, currency }: CartLineItemProps) {
-  const { isBusy, updateItem, removeItem } = useCart();
+export default function CartLineItem({
+  item,
+  currency,
+}: Readonly<CartLineItemProps>) {
+  const { isBusy, isOptimistic, updateItem, removeItem } = useCart();
   const itemId = item.productId;
   const image = item.product.images[0];
   const canDecrease = item.quantity > 1;
@@ -78,7 +81,10 @@ export default function CartLineItem({ item, currency }: CartLineItemProps) {
             type="button"
             disabled={isBusy}
             aria-label={`Remove ${item.product.name} from cart`}
-            onClick={() => void removeItem(itemId)}
+            onClick={() => {
+              document.getElementById("cart-drawer-title")?.focus();
+              void removeItem(itemId);
+            }}
             className="rounded-sm text-xs text-muted underline underline-offset-4 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             Remove
@@ -86,7 +92,8 @@ export default function CartLineItem({ item, currency }: CartLineItemProps) {
         </div>
 
         <p className="mt-3 text-sm font-medium">
-          Line total: {formatPrice(item.lineTotal, currency)}
+          Line total:{" "}
+          {isOptimistic ? "Updating…" : formatPrice(item.lineTotal, currency)}
         </p>
       </div>
     </li>

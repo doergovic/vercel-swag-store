@@ -5,12 +5,16 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useOptimistic,
   useRef,
   useState,
+  useTransition,
   type ReactNode,
 } from "react";
+
 import type { ApiResponse } from "../../models/api-response";
 import type { CartView } from "../../models/cart";
+
 import {
   addCartItemAction,
   loadCartAction,
@@ -18,10 +22,18 @@ import {
   updateCartItemAction,
 } from "../../app/actions/cart";
 
+import {
+  optimisticCartReducer,
+  type OptimisticCartAction,
+} from "../../lib/utils/optimistic-cart";
+
+type CartMutation = () => Promise<ApiResponse<CartView>>;
+
 type CartContextValue = {
   cart: CartView | null;
   isOpen: boolean;
   isBusy: boolean;
+  isOptimistic: boolean;
   error: string | null;
   openCart: () => void;
   closeCart: () => void;
@@ -31,89 +43,161 @@ type CartContextValue = {
   removeItem: (itemId: string) => Promise<void>;
 };
 
-type CartOperation = () => Promise<ApiResponse<CartView | null>>;
-
 const CartContext = createContext<CartContextValue | null>(null);
 
-export default function CartProvider({ children }: { children: ReactNode }) {
-  const [cart, setCart] = useState<CartView | null>(null);
+export default function CartProvider({
+  children,
+}: Readonly<{ children: ReactNode }>) {
+  const [confirmedCart, setConfirmedCart] = useState<CartView | null>(null);
+
+  const [cart, applyOptimistic] = useOptimistic(
+    confirmedCart,
+    optimisticCartReducer,
+  );
+
   const [isOpen, setIsOpen] = useState(false);
-  const [isBusy, setIsBusy] = useState(true);
+  const [isReading, setIsReading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [isMutationPending, startMutation] = useTransition();
 
   const mountedRef = useRef(false);
   const requestVersionRef = useRef(0);
   const mutationRef = useRef(false);
 
-  const execute = useCallback(
-    async (operation: CartOperation, isMutation = false): Promise<void> => {
-      // Prevent overlapping cart mutations.
-      if (mutationRef.current) {
+  const refreshCart = useCallback(async (): Promise<void> => {
+    if (mutationRef.current) {
+      return;
+    }
+
+    const requestVersion = ++requestVersionRef.current;
+
+    const isCurrent = () =>
+      mountedRef.current && requestVersion === requestVersionRef.current;
+
+    setIsReading(true);
+    setError(null);
+
+    try {
+      const result = await loadCartAction();
+
+      if (!isCurrent()) {
         return;
       }
 
-      if (isMutation) {
-        mutationRef.current = true;
+      if (result.success) {
+        setConfirmedCart(result.data);
+      } else {
+        setError(result.error.message);
       }
+    } catch {
+      if (isCurrent()) {
+        setError("We could not load your cart. Please try again.");
+      }
+    } finally {
+      if (isCurrent()) {
+        setIsReading(false);
+      }
+    }
+  }, []);
+
+  const runMutation = useCallback(
+    (
+      operation: CartMutation,
+      optimisticAction?: OptimisticCartAction,
+    ): Promise<void> => {
+      if (mutationRef.current) {
+        return Promise.resolve();
+      }
+
+      mutationRef.current = true;
 
       const requestVersion = ++requestVersionRef.current;
 
-      setIsBusy(true);
+      const isCurrent = () =>
+        mountedRef.current && requestVersion === requestVersionRef.current;
+
+      setIsReading(false);
       setError(null);
 
-      try {
-        const result = await operation();
+      // Preserve the existing Promise-returning context methods.
+      return new Promise<void>((resolve) => {
+        startMutation(async () => {
+          try {
+            if (optimisticAction) {
+              applyOptimistic(optimisticAction);
+            }
 
-        // A late read must not overwrite a newer mutation result.
-        if (
-          !mountedRef.current ||
-          requestVersion !== requestVersionRef.current
-        ) {
-          return;
-        }
+            const result = await operation();
 
-        if (result.success) {
-          setCart(result.data);
-        } else {
-          setError(result.error.message);
-        }
-      } catch {
-        if (
-          mountedRef.current &&
-          requestVersion === requestVersionRef.current
-        ) {
-          setError(
-            "The request could not be confirmed. Reload the cart before trying again.",
-          );
-        }
-      } finally {
-        if (isMutation) {
-          mutationRef.current = false;
-        }
+            if (!isCurrent()) {
+              return;
+            }
 
-        if (
-          mountedRef.current &&
-          requestVersion === requestVersionRef.current
-        ) {
-          setIsBusy(false);
-        }
-      }
+            // Updates after await need their own Transition.
+            startMutation(() => {
+              if (result.success) {
+                setConfirmedCart(result.data);
+              } else {
+                setError(result.error.message);
+              }
+            });
+          } catch {
+            if (isCurrent()) {
+              startMutation(() => {
+                setError(
+                  "We could not confirm the cart update. Reload the cart before trying again.",
+                );
+              });
+            }
+          } finally {
+            mutationRef.current = false;
+            resolve();
+          }
+        });
+      });
     },
-    [],
+    [applyOptimistic, startMutation],
   );
-
-  const refreshCart = useCallback(() => execute(loadCartAction), [execute]);
 
   useEffect(() => {
     mountedRef.current = true;
 
-    void refreshCart();
+    if (!mutationRef.current) {
+      const requestVersion = ++requestVersionRef.current;
+
+      const isCurrent = () =>
+        mountedRef.current && requestVersion === requestVersionRef.current;
+
+      void loadCartAction()
+        .then((result) => {
+          if (!isCurrent()) {
+            return;
+          }
+
+          if (result.success) {
+            setConfirmedCart(result.data);
+          } else {
+            setError(result.error.message);
+          }
+        })
+        .catch(() => {
+          if (isCurrent()) {
+            setError("We could not load your cart. Please try again.");
+          }
+        })
+        .finally(() => {
+          if (isCurrent()) {
+            setIsReading(false);
+          }
+        });
+    }
 
     return () => {
       mountedRef.current = false;
       requestVersionRef.current += 1;
     };
-  }, [refreshCart]);
+  }, []);
 
   function openCart() {
     setIsOpen(true);
@@ -126,23 +210,39 @@ export default function CartProvider({ children }: { children: ReactNode }) {
   function addItem(productId: string, quantity: number): Promise<void> {
     openCart();
 
-    return execute(() => addCartItemAction(productId, quantity), true);
+    return runMutation(() => addCartItemAction(productId, quantity));
   }
 
   function updateItem(itemId: string, quantity: number): Promise<void> {
-    return execute(() => updateCartItemAction(itemId, quantity), true);
+    if (!Number.isSafeInteger(quantity) || quantity < 1) {
+      setError("Select a valid quantity.");
+
+      return Promise.resolve();
+    }
+
+    return runMutation(() => updateCartItemAction(itemId, quantity), {
+      type: "quantity",
+      itemId,
+      quantity,
+    });
   }
 
   function removeItem(itemId: string): Promise<void> {
-    return execute(() => removeCartItemAction(itemId), true);
+    return runMutation(() => removeCartItemAction(itemId), {
+      type: "remove",
+      itemId,
+    });
   }
+
+  const isOptimistic = cart !== confirmedCart;
 
   return (
     <CartContext.Provider
       value={{
         cart,
         isOpen,
-        isBusy,
+        isBusy: isReading || isMutationPending,
+        isOptimistic,
         error,
         openCart,
         closeCart,
