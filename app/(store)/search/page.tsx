@@ -1,9 +1,12 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import SearchCatalog from "../../../components/search/search-catalog";
-import { SearchBootstrapSkeleton } from "../../../components/search/search-skeletons";
+import SearchResults from "../../../components/search/search-results";
+import {
+  SearchBootstrapSkeleton,
+  SearchResultsSkeleton,
+} from "../../../components/search/search-skeletons";
 import { getCategories } from "../../../lib/api/get-categories";
-import { getProducts } from "../../../lib/api/get-products";
 
 const description =
   "Find your next favorite piece of developer swag. Search apparel, accessories, and everyday essentials.";
@@ -46,25 +49,25 @@ export default function SearchPage({
 }
 
 async function SearchPageContent({ searchParams }: Readonly<SearchPageProps>) {
-  // Only URL parameters are awaited here.
   const params = await searchParams;
 
-  const initialQuery = typeof params.q === "string" ? params.q.trim() : "";
+  const query = typeof params.q === "string" ? params.q.trim() : "";
 
-  const initialCategory =
+  const category =
     typeof params.category === "string" ? params.category.trim() : "";
-
-  // Start both requests without awaiting them.
-  const productsPromise = getProducts();
-  const categoriesPromise = getCategories();
 
   return (
     <SearchCatalog
-      key={JSON.stringify([initialQuery, initialCategory])}
-      initialQuery={initialQuery}
-      initialCategory={initialCategory}
-      productsPromise={productsPromise}
-      categoriesPromise={categoriesPromise}
-    />
+      initialQuery={query}
+      initialCategory={category}
+      categoriesPromise={getCategories()}
+    >
+      <Suspense
+        key={JSON.stringify([query, category])}
+        fallback={<SearchResultsSkeleton />}
+      >
+        <SearchResults query={query} category={category} />
+      </Suspense>
+    </SearchCatalog>
   );
 }

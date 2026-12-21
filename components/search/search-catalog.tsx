@@ -5,16 +5,12 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
   useTransition,
+  type ReactNode,
 } from "react";
-
+import { usePathname, useRouter } from "next/navigation";
 import type { Category } from "../../models/category";
-import type { Product } from "../../models/product";
-
 import SearchCategorySelect from "./search-category-select";
-import SearchResults from "./search-results";
-
 import {
   CategorySelectSkeleton,
   SearchResultsSkeleton,
@@ -24,46 +20,25 @@ const MIN_QUERY_LENGTH = 3;
 const DEBOUNCE_MS = 300;
 
 type SearchCatalogProps = {
-  productsPromise: Promise<Product[]>;
   categoriesPromise: Promise<Category[]>;
   initialQuery: string;
   initialCategory: string;
+  children: ReactNode;
 };
 
-function updateSearchUrl(query: string, category: string) {
-  const url = new URL(window.location.href);
-
-  if (query) {
-    url.searchParams.set("q", query);
-  } else {
-    url.searchParams.delete("q");
-  }
-
-  if (category) {
-    url.searchParams.set("category", category);
-  } else {
-    url.searchParams.delete("category");
-  }
-
-  window.history.replaceState(
-    null,
-    "",
-    `${url.pathname}${url.search}${url.hash}`,
-  );
-}
-
 export default function SearchCatalog({
-  productsPromise,
   categoriesPromise,
   initialQuery,
   initialCategory,
+  children,
 }: Readonly<SearchCatalogProps>) {
-  const [input, setInput] = useState(initialQuery);
-  const [query, setQuery] = useState(initialQuery);
-  const [category, setCategory] = useState(initialCategory);
+  const router = useRouter();
+  const pathname = usePathname() ?? "/search";
 
-  const [isDebouncing, setIsDebouncing] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -72,53 +47,104 @@ export default function SearchCatalog({
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-
-    setIsDebouncing(false);
   }, []);
 
-  function applySearch(nextQuery: string, nextCategory: string) {
+  const syncControls = useCallback(
+    (query: string, category: string, force = false) => {
+      const input = inputRef.current;
+
+      // Preserve a newer draft while the user is still typing
+      if (input && (force || document.activeElement !== input)) {
+        input.value = query;
+      }
+
+      const select = formRef.current?.elements.namedItem("category");
+
+      if (
+        select instanceof HTMLSelectElement &&
+        !select.disabled &&
+        (force || document.activeElement !== select)
+      ) {
+        select.value = category;
+      }
+    },
+    [],
+  );
+
+  function readCategory(): string {
+    const select = formRef.current?.elements.namedItem("category");
+
+    if (select instanceof HTMLSelectElement && !select.disabled) {
+      return select.value;
+    }
+
+    return initialCategory;
+  }
+
+  function navigateSearch(
+    rawQuery: string,
+    category: string,
+    mode: "push" | "replace",
+  ) {
     cancelDebounce();
 
-    const normalizedQuery = nextQuery.trim();
+    const query = rawQuery.trim();
+    const params = new URLSearchParams(window.location.search);
 
-    setCategory(nextCategory);
-    updateSearchUrl(normalizedQuery, nextCategory);
+    if (query) {
+      params.set("q", query);
+    } else {
+      params.delete("q");
+    }
+
+    if (category) {
+      params.set("category", category);
+    } else {
+      params.delete("category");
+    }
+
+    const search = params.toString();
+    const href = search ? `${pathname}?${search}` : pathname;
 
     startTransition(() => {
-      setQuery(normalizedQuery);
+      if (mode === "push") {
+        router.push(href, { scroll: false });
+      } else {
+        router.replace(href, { scroll: false });
+      }
     });
   }
 
   function handleInputChange(value: string) {
-    setInput(value);
     cancelDebounce();
 
-    const nextQuery = value.trim();
+    const query = value.trim();
 
-    if (!nextQuery) {
-      setQuery("");
-      updateSearchUrl("", category);
+    if (!query) {
+      navigateSearch("", readCategory(), "replace");
       return;
     }
 
-    if (nextQuery.length < MIN_QUERY_LENGTH) {
+    if (query.length < MIN_QUERY_LENGTH) {
       return;
     }
-
-    setIsDebouncing(true);
 
     timerRef.current = setTimeout(() => {
-      applySearch(nextQuery, category);
+      navigateSearch(query, readCategory(), "replace");
     }, DEBOUNCE_MS);
   }
 
-  function clearFilters() {
-    cancelDebounce();
-    setInput("");
-    setQuery("");
-    setCategory("");
-    updateSearchUrl("", "");
-  }
+  useEffect(() => {
+    if (!isPending) {
+      syncControls(initialQuery, initialCategory);
+    }
+  }, [
+    initialQuery,
+    initialCategory,
+    categoriesPromise,
+    isPending,
+    syncControls,
+  ]);
 
   useEffect(() => {
     function handlePopState() {
@@ -126,40 +152,38 @@ export default function SearchCatalog({
 
       const params = new URLSearchParams(window.location.search);
 
-      const nextQuery = params.get("q") ?? "";
-      const nextCategory = params.get("category") ?? "";
-
-      setInput(nextQuery);
-      setQuery(nextQuery.trim());
-      setCategory(nextCategory.trim());
+      syncControls(params.get("q") ?? "", params.get("category") ?? "", true);
     }
 
     window.addEventListener("popstate", handlePopState);
 
     return () => {
       window.removeEventListener("popstate", handlePopState);
-    };
-  }, [cancelDebounce]);
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-      }
+      cancelDebounce();
     };
-  }, []);
-
-  const isSearching = isDebouncing || isPending;
+  }, [cancelDebounce, syncControls]);
 
   return (
     <>
       <form
+        ref={formRef}
         role="search"
         action="/search"
         method="GET"
         onSubmit={(event) => {
           event.preventDefault();
-          applySearch(input, category);
+
+          navigateSearch(
+            inputRef.current?.value ?? initialQuery,
+            readCategory(),
+            "push",
+          );
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            cancelDebounce();
+          }
         }}
         className="mt-8 grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end"
       >
@@ -169,10 +193,11 @@ export default function SearchCatalog({
           </label>
 
           <input
+            ref={inputRef}
             id="product-search"
             name="q"
             type="search"
-            value={input}
+            defaultValue={initialQuery}
             onChange={(event) => handleInputChange(event.currentTarget.value)}
             placeholder="Search by product name…"
             aria-describedby="product-search-help"
@@ -192,8 +217,14 @@ export default function SearchCatalog({
           <Suspense fallback={<CategorySelectSkeleton />}>
             <SearchCategorySelect
               categoriesPromise={categoriesPromise}
-              value={category}
-              onChange={(value) => applySearch(input, value)}
+              defaultValue={initialCategory}
+              onChange={(value) =>
+                navigateSearch(
+                  inputRef.current?.value ?? initialQuery,
+                  value,
+                  "push",
+                )
+              }
             />
           </Suspense>
         </div>
@@ -211,15 +242,7 @@ export default function SearchCatalog({
         also press Enter or select Search.
       </p>
 
-      <Suspense fallback={<SearchResultsSkeleton />}>
-        <SearchResults
-          productsPromise={productsPromise}
-          query={query}
-          category={category}
-          isSearching={isSearching}
-          onClearFilters={clearFilters}
-        />
-      </Suspense>
+      {isPending ? <SearchResultsSkeleton /> : children}
     </>
   );
 }
