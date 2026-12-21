@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { connection } from "next/server";
-import Banner from "../../components/banner";
-import PromotionBanner from "../../components/promotion-banner";
 import HomeHero from "../../components/home-hero";
 import FeaturedProducts from "../../components/featured-products";
-import { getProducts } from "../../lib/api/get-products";
+import ProductGridSkeleton from "../../components/product-grid-skeleton";
+import ProductCard from "../../components/product-card";
+import Banner from "../../components/banner";
 import { getPromotion } from "../../lib/api/get-promotion";
+import { getProducts } from "../../lib/api/get-products";
+import { connection } from "next/server";
+import { cache, Suspense } from "react";
+
+const getFeaturedProducts = cache(async () => {
+  const products = await getProducts();
+
+  return products.filter((product) => product.featured);
+});
 
 const description =
   "Wear the framework you ship with. Shop developer apparel, accessories, and everyday essentials.";
@@ -24,46 +31,104 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <>
-      <Suspense fallback={<HomePageSkeleton />}>
-        <HomePageContent />
+      <Suspense fallback={<PromotionBannerSkeleton />}>
+        <HomePromotion />
       </Suspense>
+
+      <HomeHero>
+        <Suspense fallback={<HeroProductSkeleton />}>
+          <HeroProduct />
+        </Suspense>
+      </HomeHero>
+
+      <FeaturedProducts>
+        <Suspense fallback={<ProductGridSkeleton count={3} />}>
+          <FeaturedProductGrid />
+        </Suspense>
+      </FeaturedProducts>
     </>
   );
 }
 
-async function HomePageContent() {
+async function HomePromotion() {
+  const promotion = await getPromotion();
+
+  if (!promotion.active) {
+    return null;
+  }
+
+  const validFrom = Date.parse(promotion.validFrom);
+  const validUntil = Date.parse(promotion.validUntil);
+
+  if (!Number.isFinite(validFrom) || !Number.isFinite(validUntil)) {
+    return null;
+  }
+
   await connection();
 
-  const [featuredProducts, promotion] = await Promise.all([
-    getProducts(true),
-    getPromotion(),
-  ]);
+  // eslint-disable-next-line react-hooks/purity -- Intentional server-only clock read at request time.
+  const now = Date.now();
+
+  if (now < validFrom || now >= validUntil) {
+    return null;
+  }
 
   return (
-    <>
-      <PromotionBanner promotion={promotion} />
-      <HomeHero product={featuredProducts[0]} />
-      <FeaturedProducts products={featuredProducts.slice(0, 3)} />
-    </>
+    <Banner
+      message={`${promotion.title} — ${promotion.description}`}
+      code={promotion.code}
+    />
   );
 }
 
-function HomePageSkeleton() {
+async function HeroProduct() {
+  const products = await getFeaturedProducts();
+  const product = products[0];
+
+  if (!product) {
+    return null;
+  }
+
+  return <ProductCard product={product} preloadImage sizes="320px" />;
+}
+
+async function FeaturedProductGrid() {
+  const products = (await getFeaturedProducts()).slice(0, 3);
+
+  if (products.length === 0) {
+    return (
+      <p className="text-sm text-muted">Featured products are coming soon.</p>
+    );
+  }
+
   return (
-    <div role="status" className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8">
-      <span className="sr-only">Loading products…</span>
+    <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 md:grid-cols-3">
+      {products.map((product) => (
+        <li key={product.id}>
+          <ProductCard product={product} />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-      <div aria-hidden="true" className="space-y-12 motion-safe:animate-pulse">
-        <div className="h-80 rounded-md bg-foreground/5" />
+function PromotionBannerSkeleton() {
+  return (
+    <div role="status" className="h-11 bg-foreground motion-safe:animate-pulse">
+      <span className="sr-only">Loading promotion…</span>
+    </div>
+  );
+}
 
-        <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3">
-          {[1, 2, 3].map((item) => (
-            <div
-              key={item}
-              className="aspect-square rounded-md bg-foreground/5"
-            />
-          ))}
-        </div>
+function HeroProductSkeleton() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading featured product…</span>
+
+      <div aria-hidden="true" className="motion-safe:animate-pulse">
+        <div className="aspect-square rounded-md bg-foreground/5" />
+        <div className="mt-4 h-4 w-3/4 rounded bg-foreground/5" />
+        <div className="mt-2 h-4 w-20 rounded bg-foreground/5" />
       </div>
     </div>
   );

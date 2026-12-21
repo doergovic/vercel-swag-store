@@ -1,12 +1,11 @@
 import Link from "next/link";
-import type { Product } from "../models/product";
-import ProductCard from "./product-card";
+import type { ReactNode } from "react";
 
 type HomeHeroProps = {
-  product?: Product;
+  children: ReactNode;
 };
 
-export default function HomeHero({ product }: HomeHeroProps) {
+export default function HomeHero({ children }: Readonly<HomeHeroProps>) {
   return (
     <section
       aria-labelledby="home-hero-title"
@@ -47,11 +46,7 @@ export default function HomeHero({ product }: HomeHeroProps) {
         </Link>
       </div>
 
-      {product && (
-        <div className="mx-auto w-full max-w-xs">
-          <ProductCard product={product} preloadImage sizes="320px" />
-        </div>
-      )}
+      <div className="mx-auto w-full max-w-xs">{children}</div>
     </section>
   );
 }

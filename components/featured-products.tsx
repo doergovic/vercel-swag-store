@@ -1,14 +1,13 @@
 import Link from "next/link";
-
-import type { Product } from "../models/product";
-
-import ProductCard from "./product-card";
+import { ReactNode } from "react";
 
 type FeaturedProductsProps = {
-  products: Product[];
+  children: ReactNode;
 };
 
-export default function FeaturedProducts({ products }: FeaturedProductsProps) {
+export default function FeaturedProducts({
+  children,
+}: Readonly<FeaturedProductsProps>) {
   return (
     <section
       aria-labelledby="featured-products-title"
@@ -31,19 +30,7 @@ export default function FeaturedProducts({ products }: FeaturedProductsProps) {
         </Link>
       </div>
 
-      {products.length > 0 ? (
-        <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 md:grid-cols-3">
-          {products.map((product) => (
-            <li key={product.id}>
-              <ProductCard product={product} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="rounded-md border border-border p-6 text-sm text-muted">
-          Featured products are coming soon.
-        </p>
-      )}
+      {children}
     </section>
   );
 }
