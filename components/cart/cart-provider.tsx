@@ -11,17 +11,14 @@ import {
   useTransition,
   type ReactNode,
 } from "react";
-
 import type { ApiResponse } from "../../models/api-response";
 import type { CartView } from "../../models/cart";
-
 import {
   addCartItemAction,
   loadCartAction,
   removeCartItemAction,
   updateCartItemAction,
 } from "../../app/actions/cart";
-
 import {
   optimisticCartReducer,
   type OptimisticCartAction,
@@ -35,6 +32,8 @@ type CartContextValue = {
   isBusy: boolean;
   isOptimistic: boolean;
   error: string | null;
+  isInitialized: boolean;
+  initializeCart: (result: ApiResponse<CartView | null>) => void;
   openCart: () => void;
   closeCart: () => void;
   refreshCart: () => Promise<void>;
@@ -58,12 +57,32 @@ export default function CartProvider({
   const [isOpen, setIsOpen] = useState(false);
   const [isReading, setIsReading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   const [isMutationPending, startMutation] = useTransition();
 
   const mountedRef = useRef(false);
   const requestVersionRef = useRef(0);
   const mutationRef = useRef(false);
+  const initializedRef = useRef(false);
+
+  const initializeCart = useCallback((result: ApiResponse<CartView | null>) => {
+    if (initializedRef.current) {
+      return;
+    }
+
+    initializedRef.current = true;
+
+    if (result.success) {
+      setConfirmedCart(result.data);
+      setError(null);
+    } else {
+      setError(result.error.message);
+    }
+
+    setIsReading(false);
+    setIsInitialized(true);
+  }, []);
 
   const refreshCart = useCallback(async (): Promise<void> => {
     if (mutationRef.current) {
@@ -120,7 +139,6 @@ export default function CartProvider({
       setIsReading(false);
       setError(null);
 
-      // Preserve the existing Promise-returning context methods.
       return new Promise<void>((resolve) => {
         startMutation(async () => {
           try {
@@ -134,7 +152,6 @@ export default function CartProvider({
               return;
             }
 
-            // Updates after await need their own Transition.
             startMutation(() => {
               if (result.success) {
                 setConfirmedCart(result.data);
@@ -162,36 +179,6 @@ export default function CartProvider({
 
   useEffect(() => {
     mountedRef.current = true;
-
-    if (!mutationRef.current) {
-      const requestVersion = ++requestVersionRef.current;
-
-      const isCurrent = () =>
-        mountedRef.current && requestVersion === requestVersionRef.current;
-
-      void loadCartAction()
-        .then((result) => {
-          if (!isCurrent()) {
-            return;
-          }
-
-          if (result.success) {
-            setConfirmedCart(result.data);
-          } else {
-            setError(result.error.message);
-          }
-        })
-        .catch(() => {
-          if (isCurrent()) {
-            setError("We could not load your cart. Please try again.");
-          }
-        })
-        .finally(() => {
-          if (isCurrent()) {
-            setIsReading(false);
-          }
-        });
-    }
 
     return () => {
       mountedRef.current = false;
@@ -243,7 +230,9 @@ export default function CartProvider({
         isOpen,
         isBusy: isReading || isMutationPending,
         isOptimistic,
+        isInitialized,
         error,
+        initializeCart,
         openCart,
         closeCart,
         refreshCart,

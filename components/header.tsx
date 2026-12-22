@@ -1,5 +1,6 @@
 import Link from "next/link";
-import CartButton from "./cart/cart-button";
+import { Suspense } from "react";
+import CartButtonLoader from "./cart/cart-button-loader";
 
 export default function Header() {
   return (
@@ -50,9 +51,32 @@ export default function Header() {
             </svg>
           </Link>
 
-          <CartButton />
+          <Suspense fallback={<CartButtonSkeleton />}>
+            <CartButtonLoader />
+          </Suspense>
         </div>
       </nav>
     </header>
+  );
+}
+
+function CartButtonSkeleton() {
+  return (
+    <span
+      role="status"
+      className="relative inline-flex size-11 items-center justify-center"
+    >
+      <span className="sr-only">Loading cart…</span>
+
+      <span
+        aria-hidden="true"
+        className="size-5 rounded bg-foreground/10 motion-safe:animate-pulse"
+      />
+
+      <span
+        aria-hidden="true"
+        className="absolute top-0 right-0 size-4 rounded-full bg-foreground/20 motion-safe:animate-pulse"
+      />
+    </span>
   );
 }

@@ -46,18 +46,17 @@ function cartFailure(error: unknown, message: string): ApiFailure {
 }
 
 export async function loadCartAction(): Promise<ApiResponse<CartView | null>> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(CART_COOKIE_NAME)?.value;
+
+  if (!token) {
+    return {
+      success: true,
+      data: null,
+    };
+  }
+
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(CART_COOKIE_NAME)?.value;
-
-    // Merely browsing the store does not create an empty cart.
-    if (!token) {
-      return {
-        success: true,
-        data: null,
-      };
-    }
-
     const cart = await getCart(token);
 
     return {
